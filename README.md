@@ -123,6 +123,9 @@ Os botões principais ficam no rodapé das janelas, enquanto os campos rolam;
 - Pedido em **produção** baixa o estoque (FIFO: lote mais antigo primeiro);
   cancelar **devolve** ao estoque (estorno rastreado)
 - **Alertas** de estoque baixo/zerado no Início; "dá para produzir X un" na ficha do produto
+- Pedidos podem ser criados com itens do catálogo, descrições avulsas ou materiais
+  escolhidos diretamente, com quantidades e valores cobrados ajustáveis; o pagamento
+  pode ser marcado como pago ou não pago sem alterar o status da produção
 
 Os materiais de cada produto são informados para produzir **1 unidade**. O percentual
 de lucro é aplicado sobre o custo; o preço de venda opcional substitui o calculado.

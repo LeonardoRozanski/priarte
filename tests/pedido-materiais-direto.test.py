@@ -159,6 +159,43 @@ def main():
                 first.screenshot(path=str(output/f'editar-material-direto-{width}.png'))
                 first.get_by_role('button', name='Cancelar', exact=True).click()
             passed.append('Materiais e salvar visíveis com teclado no celular e layout no PC')
+
+            first.get_by_role('button', name='Fechar janela', exact=True).click()
+            estoque_antes = first.evaluate("materialById('correto').estoqueAtual")
+            first.evaluate("showView('pedidos');abrirFormDoc('pedido')")
+            first.get_by_role('textbox', name='Buscar material', exact=True).fill('Papel fictício correto')
+            first.locator('.sug-item').click()
+            expect(first.get_by_label('Quantidade (folha)', exact=True)).to_have_value('1')
+            expect(first.get_by_label('Valor cobrado por unidade (R$)', exact=True)).to_have_value('0,04')
+            first.get_by_label('Quantidade (folha)', exact=True).fill('12')
+            first.get_by_label('Valor cobrado por unidade (R$)', exact=True).fill('0,15')
+            first.get_by_label('Pedido pago', exact=True).check()
+            first.get_by_role('button', name='Adicionar material ao pedido', exact=True).click()
+            first.get_by_role('button', name='Salvar pedido', exact=True).click()
+            pedido_novo = first.evaluate("db.pedidos.at(-1)")
+            assert pedido_novo['pago'] is True
+            assert pedido_novo['total'] == 1.8
+            assert pedido_novo['itens'][0]['produtoId'] is None
+            assert pedido_novo['itens'][0]['qtd'] == 12
+            assert pedido_novo['itens'][0]['receita']['itens'][0]['materialId'] == 'correto'
+            assert pedido_novo['itens'][0]['receita']['itens'][0]['qtd'] == 1
+            assert first.evaluate("materialById('correto').estoqueAtual") == estoque_antes
+            novo_id = pedido_novo['id']
+            first.evaluate("id=>verDoc('pedido',id)", novo_id)
+            expect(first.locator('.pedido-pagamento')).to_contain_text('Pago')
+            first.get_by_role('button', name='Marcar como não pago', exact=True).click()
+            assert first.evaluate("id=>db.pedidos.find(p=>p.id===id).pago", novo_id) is False
+            first.get_by_label('Status do pedido', exact=True).select_option('em_producao')
+            assert first.evaluate("materialById('correto').estoqueAtual") == estoque_antes - 12
+            first.get_by_role('button', name='Fechar janela', exact=True).click()
+            first.evaluate('checarAtualizacaoRemota(false)')
+            sync.ready(first)
+            second.evaluate('checarAtualizacaoRemota(false)')
+            sync.ready(second)
+            assert sync.fingerprint(first) == sync.fingerprint(second)
+            assert second.evaluate("id=>db.pedidos.find(p=>p.id===id).pago", novo_id) is False
+            passed.append('Pedido avulso por material salva preço, quantidade e baixa estoque na produção; pagamento sincroniza entre logins')
+
             assert not errors, errors
             browser.close()
     finally:

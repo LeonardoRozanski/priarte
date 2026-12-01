@@ -244,6 +244,10 @@
   .documento-item-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .pedido-situacao{align-items:end;margin-top:20px}
   .pedido-situacao .campo{min-width:0}
+  .check-linha{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}
+  .check-linha input{width:auto;accent-color:var(--accent)}
+  .pedido-pagamento{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+  .pedido-pagamento strong{margin-right:2px}
   .pedido-financeiro{padding:18px;background:var(--input);border:1px solid var(--line);border-radius:14px;margin:20px 0}
   .pedido-financeiro .secao-titulo{margin-bottom:14px}
   .pedido-financeiro h4{margin:0;font-size:1.05rem}
@@ -1031,7 +1035,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block
 
 /* ================= estrutura vazia; dados somente no armazenamento privado ================= */
 const STORE_KEY='papelariaDBv1';
-const APP_VERSAO='2026.10.13-09';
+const APP_VERSAO='2026.12.01-01';
 const STATUS_ORC={aberto:'Aguardando aprovação',aprovado:'Aprovado',perdido:'Não aprovado'};
 const STATUS_PED={pendente:'A produzir',em_espera:'Em espera',em_producao:'Em produção',pronto:'Pronto',entregue:'Entregue',cancelado:'Cancelado'};
 const PROXIMO_PED={pendente:'em_producao',em_espera:'em_producao',em_producao:'pronto',pronto:'entregue'};
@@ -2331,7 +2335,7 @@ function renderPedidos(){
       return `<tr>
       <td><button class="btn mini sec" onclick="verDoc('pedido','${p.id}')">${esc(p.titulo||p.numero)}</button><div class="muted">${esc(p.numero)}</div></td>
       <td>${esc(p.cliente||'—')}</td><td class="${p.prazo&&p.prazo<hojeISO()&&PROXIMO_PED[p.status]?'neg':''}">${p.prazo?fmtData(p.prazo):'<span class="muted">Sem prazo</span>'}</td>
-      <td class="pedido-status"><span class="badge b-${p.status}">${STATUS_PED[p.status]}</span></td>
+      <td class="pedido-status"><span class="badge b-${p.status}">${STATUS_PED[p.status]}</span> <span class="badge b-${p.pago?'entregue':'pendente'}">${p.pago?'Pago':'Não pago'}</span></td>
       <td class="num pedido-total"><strong>${fmtBRL(totalDocumento(p))}</strong></td>
       <td class="num pedido-lucros">${comparacaoLucroPedidoHTML(f,true,p.id)}</td>
       <td class="num">${PROXIMO_PED[p.status]?`<button class="btn mini sec" onclick="avancarPedido('${p.id}')">→ ${STATUS_PED[PROXIMO_PED[p.status]]}</button>`:''}
@@ -2348,10 +2352,10 @@ function abrirFormDoc(tipo,id){
     const orig=(tipo==='orcamento'?db.orcamentos:db.pedidos).find(x=>x.id===id);
     d=JSON.parse(JSON.stringify(orig));
   }else{
-    d={id:null,numero:null,titulo:'',data:hojeISO(),cliente:'',obs:'',prazo:'',itens:[],status:tipo==='orcamento'?'aberto':'pendente'};
+    d={id:null,numero:null,titulo:'',data:hojeISO(),cliente:'',obs:'',prazo:'',itens:[],status:tipo==='orcamento'?'aberto':'pendente',pago:false};
   }
   d.itens.forEach(prepararItemDocumento);
-  formDoc={tipo,d};
+  formDoc={tipo,d,materialDiretoId:'',quantidadeMaterialDireto:'1',precoMaterialDireto:''};
   desenharFormDoc({capturar:false});
 }
 function subtotalDoc(item){return arredondarValor(parseNum(item.qtd)*parseNum(item.precoUnit));}
@@ -2367,6 +2371,7 @@ function desenharFormDoc({capturar=true}={}){
   const {tipo,d}=formDoc;
   if(capturar)capturaCabecalhoDoc();
   const titulo=tipo==='orcamento'?'orçamento':'pedido';
+  const materialDireto=tipo==='pedido'?materialById(formDoc.materialDiretoId):null;
   const prodOptions=db.produtos.map(p=>({id:p.id,rotulo:p.nome,extra:fmtBRL(precoFinal(p))}));
   const linhas=d.itens.map((it,idx)=>`<tr>
     <td>${esc(it.nome)}<div class="documento-item-acoes"><button type="button" class="btn mini sec" onclick="abrirEdicaoItemDocumento(${idx})">Produto e materiais</button></div></td>
@@ -2382,6 +2387,7 @@ function desenharFormDoc({capturar=true}={}){
       <div class="campo"><label>Data</label><input name="data" type="date" value="${d.data||hojeISO()}"></div>
       ${tipo==='pedido'?`<div class="campo"><label>Prazo de entrega</label><input name="prazo" type="date" value="${d.prazo||''}"></div>`:''}
       ${tipo==='pedido'?`<div class="campo"><label>Status do pedido</label><select name="statusPedido">${Object.entries(STATUS_PED).map(([v,n])=>`<option value="${v}" ${d.status===v?'selected':''}>${n}</option>`).join('')}</select></div>`:''}
+      ${tipo==='pedido'?`<div class="campo"><label>Pagamento</label><div class="check-linha"><input id="pedidoPago" name="pago" type="checkbox" ${d.pago?'checked':''}><label for="pedidoPago">Pedido pago</label></div></div>`:''}
       <div class="campo largo"><label>Detalhes da personalização</label><input name="obs" value="${esc(d.obs||'')}" placeholder="Nome, tema, cores e outros combinados"></div>
     </div>
     ${tipo==='pedido'&&d.orcamentoId?'<p class="muted">Ao salvar, os itens e valores também serão atualizados no orçamento vinculado.</p>':''}
@@ -2401,6 +2407,15 @@ function desenharFormDoc({capturar=true}={}){
         </div>
       </details>
     </div>
+    ${tipo==='pedido'?`<section class="form-secao doc-materiais-diretos">
+      <div class="secao-titulo"><div><h4>Adicionar materiais direto</h4><p class="muted">Crie itens personalizados sem cadastrar um produto. A quantidade entra no estoque do pedido.</p></div></div>
+      <div class="formgrid">
+        <div class="campo largo"><label>Material do cadastro</label><div class="sug-wrap" id="wrapMaterialDoc"></div>${materialDireto?`<small class="muted">Selecionado: ${esc(materialDireto.nome)} · ${esc(unidadeCurta(materialDireto.unidade))}</small>`:''}</div>
+        <div class="campo"><label id="qtdMaterialDocLabel">Quantidade do material</label><input id="qtdMaterialDoc" inputmode="decimal" value="${esc(formDoc.quantidadeMaterialDireto)}" aria-labelledby="qtdMaterialDocLabel"></div>
+        <div class="campo"><label>Valor cobrado por unidade (R$)</label><input id="precoMaterialDoc" inputmode="decimal" value="${esc(formDoc.precoMaterialDireto)}" placeholder="0,00"></div>
+        <div class="campo largo"><button type="button" class="btn neutro" id="btnAdicionarMaterialDoc" onclick="addMaterialDiretoDoc()" ${formDoc.materialDiretoId?'':'disabled'}>Adicionar material ao pedido</button><small class="muted" id="precoMaterialDocAjuda">${formDoc.materialDiretoId?'O valor inicial usa o custo atual do material; ajuste para o preço combinado.':'Selecione um material para começar.'}</small></div>
+      </div>
+    </section>`:''}
     <table class="grid"><thead><tr><th>Item</th><th>Quantidade</th><th>Valor unitário</th><th class="num">Subtotal</th><th></th></tr></thead>
     <tbody id="tbDoc">${linhas||'<tr><td colspan="5" class="muted">Nenhum item ainda.</td></tr>'}</tbody></table>
     <div class="resumo-linha total"><span>Total</span><span id="totalDoc">${fmtBRL(totalDoc(d))}</span></div>
@@ -2409,11 +2424,19 @@ function desenharFormDoc({capturar=true}={}){
   $$('.docQtd').forEach(inp=>inp.addEventListener('input',()=>{const i=+inp.dataset.idx;formDoc.d.itens[i].qtd=parseNum(inp.value);atualizaLinhaDoc(i);}));
   $$('.docPreco').forEach(inp=>inp.addEventListener('input',()=>{const i=+inp.dataset.idx;formDoc.d.itens[i].precoUnit=parseNum(inp.value);formDoc.d.itens[i].precoManual=true;atualizaLinhaDoc(i);}));
   montaSugestoes('#wrapProdDoc',prodOptions,prod=>addProdPorId(prod.id));
+  if(tipo==='pedido'){
+    const materialOptions=db.materiais.map(m=>({id:m.id,rotulo:m.nome,extra:fmtCustoUnit(custoUnit(m))+' / '+unidadeCurta(m.unidade)}));
+    montaSugestoes('#wrapMaterialDoc',materialOptions,material=>selecionarMaterialDiretoDoc(material.id));
+    const qtd=$('#qtdMaterialDoc'),preco=$('#precoMaterialDoc');
+    qtd?.addEventListener('input',()=>formDoc.quantidadeMaterialDireto=qtd.value);
+    preco?.addEventListener('input',()=>formDoc.precoMaterialDireto=preco.value);
+    $('#pedidoPago')?.addEventListener('change',()=>formDoc.d.pago=$('#pedidoPago').checked);
+  }
 }
 /* caixa de busca com lista de sugestões própria (navegável por teclado e mouse) */
 function montaSugestoes(wrapSel,options,onPick){
   const wrap=$(wrapSel);if(!wrap)return;
-  const material=wrapSel==='#wrapBuscaMat';
+  const material=wrapSel==='#wrapBuscaMat'||wrapSel==='#wrapMaterialDoc';
   wrap.innerHTML=`<input class="sug-input" aria-label="${material?'Buscar material':'Produto do catálogo'}" placeholder="${material?'Buscar material':'Buscar produto'}" autocomplete="off"><div class="sug-list"></div>`;
   const input=wrap.querySelector('.sug-input'),lista=wrap.querySelector('.sug-list');
   let foco=-1,itens=[];
@@ -2463,6 +2486,27 @@ function addAvulsoDoc(){
   formDoc.d.itens.push({produtoId:null,nome,qtd,precoUnit:preco,precoManual:true});
   desenharFormDoc();
   sugereTituloDoc();
+}
+function selecionarMaterialDiretoDoc(materialId){
+  const m=materialById(materialId);if(!m)return;
+  formDoc.materialDiretoId=m.id;
+  formDoc.quantidadeMaterialDireto='1';
+  formDoc.precoMaterialDireto=fmtDinheiroCampo(custoUnit(m));
+  desenharFormDoc();
+  $('#qtdMaterialDocLabel').textContent='Quantidade ('+unidadeCurta(m.unidade)+')';
+  $('#qtdMaterialDoc')?.focus();
+}
+function addMaterialDiretoDoc(){
+  const m=materialById(formDoc.materialDiretoId),qtd=$('#qtdMaterialDoc'),preco=$('#precoMaterialDoc');
+  if(!m){alert('Selecione um material do cadastro.');return;}
+  if(!validarNumeroCampo(qtd,{positivo:true})||!validarNumeroCampo(preco))return;
+  const quantidade=parseNum(qtd.value),valor=parseNum(valorCampoDinheiro(preco));
+  formDoc.d.itens.push({
+    produtoId:null,nome:m.nome,qtd:quantidade,precoUnit:valor,precoManual:true,
+    receita:{tempoMin:0,lucroPct:0,itens:[{materialId:m.id,nome:m.nome,unidade:m.unidade,qtd:1,custoUnitario:custoUnit(m),controlaEstoque:m.controlaEstoque!==false}]}
+  });
+  formDoc.materialDiretoId='';formDoc.quantidadeMaterialDireto='1';formDoc.precoMaterialDireto='';
+  desenharFormDoc();sugereTituloDoc();
 }
 /* preenche o título automaticamente com o primeiro item enquanto estiver vazio */
 function sugereTituloDoc(){
@@ -2595,6 +2639,7 @@ function salvarDoc(ev){
   d.cliente=f.cliente.value.trim();d.data=f.data.value||hojeISO();d.obs=f.obs.value.trim();
   if(tipo==='pedido'&&f.prazo)d.prazo=f.prazo.value||'';
   if(tipo==='pedido'&&f.statusPedido)d.status=f.statusPedido.value;
+  if(tipo==='pedido'&&f.pago)d.pago=f.pago.checked;
   d.itens=d.itens.filter(i=>i.qtd>0);
   if(!d.itens.length){alert('Adicione pelo menos um item.');return false;}
   if(!d.titulo)d.titulo=d.itens[0].nome;
@@ -2754,12 +2799,14 @@ function verDoc(tipo,id){
     outrasAcoes+=`<button class="btn perigo" onclick="excluirDoc('pedido','${d.id}')">${ICONE_LIXEIRA}Excluir</button>`;
   }
   const prazoCampo=!ehOrc?`<div class="formgrid pedido-situacao"><div class="campo"><label>Status do pedido</label><select id="statusPedidoManual" onchange="alterarStatusPedido('${d.id}',this.value,true)">${Object.entries(STATUS_PED).map(([v,n])=>`<option value="${v}" ${d.status===v?'selected':''}>${n}</option>`).join('')}</select></div><div class="campo"><label>Prazo de entrega</label><input type="date" value="${d.prazo||''}" onchange="salvarPrazo('${d.id}',this.value)"></div></div>`:'';
+  const pagamento=!ehOrc?`<div class="pedido-pagamento"><strong>Pagamento:</strong><span class="badge b-${d.pago?'entregue':'pendente'}">${d.pago?'Pago':'Não pago'}</span><button class="btn mini ${d.pago?'neutro':'sec'}" onclick="alterarPagamentoPedido('${d.id}',${!d.pago},true)">${d.pago?'Marcar como não pago':'Marcar como pago'}</button></div>`:'';
   const orcamentoVinculado=!ehOrc?db.orcamentos.find(o=>o.id===d.orcamentoId):null;
   abrirModal(`<h3>${ehOrc?'Orçamento':'Pedido'} ${esc(d.numero)} ${statusBadge}</h3>
     ${d.titulo?`<p style="font-size:1.05rem"><strong>${esc(d.titulo)}</strong></p>`:''}
     <p><strong>Cliente:</strong> ${esc(d.cliente||'—')} &nbsp; <strong>Data:</strong> ${fmtData(d.data)}</p>
     ${d.obs?`<p class="muted">${esc(d.obs)}</p>`:''}
     ${prazoCampo}
+    ${pagamento}
     ${!ehOrc?financeiroPedidoHTML(d,financeiro):`<table class="grid"><thead><tr><th>Item</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th></tr></thead><tbody>${linhas}</tbody></table><div class="resumo-linha total"><span>Total</span><span>${fmtBRL(totalDocumento(d))}</span></div>`}
     ${!ehOrc?materiaisPedidoHTML(d,financeiro):''}
     ${orcamentoVinculado?`<button class="link-acao" onclick="verDoc('orcamento','${orcamentoVinculado.id}')">Ver orçamento ${esc(orcamentoVinculado.numero)} →</button>`:''}
@@ -2776,7 +2823,7 @@ function aprovarOrcamento(id){
   if(faltas.length&&!confirm('⚠ Estoque insuficiente para este pedido:\n'+faltas.map(x=>`• ${x.nome}: precisa de ${fmtQtd(x.precisa)} ${x.un}, tem ${fmtQtd(x.tem)}`).join('\n')+'\n\nAprovar e gerar pedido mesmo assim?'))return;
   o.status='aprovado';
   o.itens.forEach(prepararItemDocumento);
-  const ped={id:uid('pd'),numero:'PED-'+String(db.seq.pedido++).padStart(4,'0'),orcamentoId:o.id,titulo:o.titulo,data:hojeISO(),cliente:o.cliente,obs:o.obs,itens:JSON.parse(JSON.stringify(o.itens)),total:totalDocumento(o),status:'pendente',prazo:'',criadoEm:new Date().toISOString()};
+  const ped={id:uid('pd'),numero:'PED-'+String(db.seq.pedido++).padStart(4,'0'),orcamentoId:o.id,titulo:o.titulo,data:hojeISO(),cliente:o.cliente,obs:o.obs,itens:JSON.parse(JSON.stringify(o.itens)),total:totalDocumento(o),status:'pendente',pago:false,prazo:'',criadoEm:new Date().toISOString()};
   prepararFinanceiroPedido(ped);
   db.pedidos.push(ped);saveDB();fecharModal();showView('pedidos');
   toast('Orçamento aprovado. Pedido '+ped.numero+' criado.');
@@ -2799,6 +2846,12 @@ function cancelarPedido(id){
   alterarStatusPedido(id,'cancelado',true);
 }
 function salvarPrazo(id,v){const p=db.pedidos.find(x=>x.id===id);p.prazo=v;saveDB();render();}
+function alterarPagamentoPedido(id,pago,manterModal=false){
+  const pedido=db.pedidos.find(p=>p.id===id);if(!pedido)return;
+  pedido.pago=!!pago;saveDB();render();
+  if(manterModal)verDoc('pedido',id);
+  toast('Pedido '+pedido.numero+': '+(pedido.pago?'pago':'não pago'));
+}
 function excluirDoc(tipo,id){
   const alvo=tipo==='orcamento'?db.orcamentos.find(o=>o.id===id):db.pedidos.find(p=>p.id===id);
   if(tipo==='pedido'&&alvo&&alvo.estoqueBaixado){
