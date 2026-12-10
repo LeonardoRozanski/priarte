@@ -162,24 +162,40 @@ def main():
 
             first.get_by_role('button', name='Fechar janela', exact=True).click()
             estoque_antes = first.evaluate("materialById('correto').estoqueAtual")
+            estoque_incorreto_antes = first.evaluate("materialById('errado').estoqueAtual")
+            first.set_viewport_size({'width':390,'height':844})
+            keyboard.area(first, {'width':390,'height':844,'offsetTop':0})
             first.evaluate("showView('pedidos');abrirFormDoc('pedido')")
-            first.get_by_role('textbox', name='Buscar material', exact=True).fill('Papel fictício correto')
-            first.locator('.sug-item').click()
-            expect(first.get_by_label('Quantidade (folha)', exact=True)).to_have_value('1')
-            expect(first.get_by_label('Valor cobrado por unidade (R$)', exact=True)).to_have_value('0,04')
-            first.get_by_label('Quantidade (folha)', exact=True).fill('12')
-            first.get_by_label('Valor cobrado por unidade (R$)', exact=True).fill('0,15')
+            assert first.locator('details.doc-produto-opcional').evaluate('(el)=>!el.open')
+            assert first.locator('#pedidoPago').evaluate('(el)=>{const box=el.getBoundingClientRect(),label=el.labels[0].getBoundingClientRect();return el.labels.length===1&&box.width===20&&label.left>=box.right&&Math.abs(label.top-box.top)<8;}')
+            assert first.locator('#listaMateriaisDiretosDoc input[type=checkbox]').count() == 2
+            assert first.locator('#contagemMateriaisDiretosDoc').inner_text() == '2 materiais'
+            nomes_materiais = first.locator('.material-direto-info strong').all_text_contents()
+            assert nomes_materiais == sorted(nomes_materiais, key=str.casefold)
+            first.get_by_role('textbox', name='Buscar na lista', exact=True).fill('Papel ficticio correto')
+            first.get_by_label('Selecionar Papel fictício correto', exact=True).check()
+            first.get_by_role('textbox', name='Buscar na lista', exact=True).fill('Papel ficticio incorreto')
+            first.get_by_label('Selecionar Papel fictício incorreto', exact=True).check()
+            expect(first.get_by_role('button', name='Adicionar 2 materiais ao pedido', exact=True)).to_be_enabled()
+            expect(first.get_by_label('Quantidade de Papel fictício correto (folha)', exact=True)).to_have_value('1')
+            expect(first.get_by_label('Valor cobrado por unidade de Papel fictício correto (R$)', exact=True)).to_have_value('0,04')
+            first.get_by_label('Quantidade de Papel fictício correto (folha)', exact=True).fill('12')
+            first.get_by_label('Valor cobrado por unidade de Papel fictício correto (R$)', exact=True).fill('0,0375')
+            first.get_by_label('Quantidade de Papel fictício incorreto (folha)', exact=True).fill('3')
+            first.get_by_label('Valor cobrado por unidade de Papel fictício incorreto (R$)', exact=True).fill('2,50')
             first.get_by_label('Pedido pago', exact=True).check()
-            first.get_by_role('button', name='Adicionar material ao pedido', exact=True).click()
+            first.get_by_role('button', name='Adicionar 2 materiais ao pedido', exact=True).click()
             first.get_by_role('button', name='Salvar pedido', exact=True).click()
             pedido_novo = first.evaluate("db.pedidos.at(-1)")
             assert pedido_novo['pago'] is True
-            assert pedido_novo['total'] == 1.8
-            assert pedido_novo['itens'][0]['produtoId'] is None
-            assert pedido_novo['itens'][0]['qtd'] == 12
-            assert pedido_novo['itens'][0]['receita']['itens'][0]['materialId'] == 'correto'
-            assert pedido_novo['itens'][0]['receita']['itens'][0]['qtd'] == 1
+            assert pedido_novo['total'] == 7.95
+            assert [item['nome'] for item in pedido_novo['itens']] == ['Papel fictício correto', 'Papel fictício incorreto']
+            assert [item['qtd'] for item in pedido_novo['itens']] == [12, 3]
+            assert [item['precoUnit'] for item in pedido_novo['itens']] == [.0375, 2.5]
+            assert [item['receita']['itens'][0]['materialId'] for item in pedido_novo['itens']] == ['correto', 'errado']
+            assert all(item['receita']['itens'][0]['qtd'] == 1 for item in pedido_novo['itens'])
             assert first.evaluate("materialById('correto').estoqueAtual") == estoque_antes
+            assert first.evaluate("materialById('errado').estoqueAtual") == estoque_incorreto_antes
             novo_id = pedido_novo['id']
             first.evaluate("id=>verDoc('pedido',id)", novo_id)
             expect(first.locator('.pedido-pagamento')).to_contain_text('Pago')
@@ -187,6 +203,7 @@ def main():
             assert first.evaluate("id=>db.pedidos.find(p=>p.id===id).pago", novo_id) is False
             first.get_by_label('Status do pedido', exact=True).select_option('em_producao')
             assert first.evaluate("materialById('correto').estoqueAtual") == estoque_antes - 12
+            assert first.evaluate("materialById('errado').estoqueAtual") == estoque_incorreto_antes - 3
             first.get_by_role('button', name='Fechar janela', exact=True).click()
             first.evaluate('checarAtualizacaoRemota(false)')
             sync.ready(first)
@@ -194,7 +211,7 @@ def main():
             sync.ready(second)
             assert sync.fingerprint(first) == sync.fingerprint(second)
             assert second.evaluate("id=>db.pedidos.find(p=>p.id===id).pago", novo_id) is False
-            passed.append('Pedido avulso por material salva preço, quantidade e baixa estoque na produção; pagamento sincroniza entre logins')
+            passed.append('Seleção múltipla salva quantidades e preços por material, baixa estoques e sincroniza pagamento entre logins')
 
             assert not errors, errors
             browser.close()

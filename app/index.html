@@ -213,6 +213,33 @@
   .form-secao h4{margin:0;font-size:1rem}
   .secao-titulo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .secao-titulo p{margin:4px 0 0}
+  .doc-produto-opcional{border:1px solid var(--line);border-radius:10px;padding:0 14px;margin:10px 0 16px}
+  .doc-produto-opcional>summary{padding:12px 0;color:var(--muted)}
+  .doc-produto-opcional[open]>summary{color:var(--ink)}
+  .doc-produto-opcional .painel{border:0;box-shadow:none;background:transparent!important;padding:0;margin:0}
+  .doc-materiais-diretos.form-secao{border-top:0;margin-top:14px;padding-top:0}
+  .materiais-diretos-lista-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
+  .materiais-diretos-lista-cabecalho strong{font-size:.92rem}
+  .materiais-diretos-lista-cabecalho span{font-size:.8rem;color:var(--muted)}
+  .materiais-diretos-lista{display:grid;gap:8px;max-height:40vh;overflow-y:auto;overflow-x:hidden;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .material-direto-opcao{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--input);cursor:pointer}
+  .material-direto-opcao.selecionado{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+  .material-direto-opcao input[type=checkbox]{flex:0 0 20px;margin:2px 0 0}
+  .material-direto-info{display:grid;gap:4px;min-width:0}
+  .material-direto-info strong{overflow-wrap:anywhere}
+  .material-direto-info small{color:var(--muted);font-size:.8rem}
+  .material-direto-info-detalhes{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+  .material-direto-info-detalhes .badge{font-size:.72rem;padding:3px 8px}
+  .materiais-diretos-selecionados{margin-top:16px}
+  .materiais-diretos-selecionados[hidden]{display:none}
+  .materiais-diretos-selecionados h5{margin:0;font-size:.95rem}
+  .materiais-diretos-ajustes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .material-direto-ajuste{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--input);margin-top:8px}
+  .material-direto-ajuste-titulo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .material-direto-ajuste-titulo strong{min-width:0;overflow-wrap:anywhere}
+  .material-direto-ajuste-titulo .btn{flex-shrink:0}
+  .materiais-diretos-acoes{display:grid;gap:8px;margin-top:14px}
+  .materiais-diretos-acoes .btn{width:100%}
   .receita-lista{display:grid;gap:12px}
   .receita-item{display:grid;grid-template-columns:minmax(0,1fr) 120px 110px 44px;gap:14px;align-items:center;padding:16px;background:var(--input);border:1px solid var(--line);border-radius:12px;min-width:0}
   .receita-material{display:grid;gap:5px;min-width:0}
@@ -244,8 +271,11 @@
   .documento-item-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .pedido-situacao{align-items:end;margin-top:20px}
   .pedido-situacao .campo{min-width:0}
-  .check-linha{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}
+  .campo-titulo{font-size:.85rem;color:var(--ink);font-weight:500}
+  .check-linha{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;width:100%;color:var(--ink)}
   .check-linha input{width:auto;accent-color:var(--accent)}
+  .modal .campo .check-linha input[type=checkbox]{width:20px;min-width:20px;max-width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:0;padding:0}
+  .check-linha label{cursor:pointer;line-height:1.35}
   .pedido-pagamento{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
   .pedido-pagamento strong{margin-right:2px}
   .pedido-financeiro{padding:18px;background:var(--input);border:1px solid var(--line);border-radius:14px;margin:20px 0}
@@ -1035,7 +1065,7 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block
 
 /* ================= estrutura vazia; dados somente no armazenamento privado ================= */
 const STORE_KEY='papelariaDBv1';
-const APP_VERSAO='2026.12.01-01';
+const APP_VERSAO='2026.12.01-02';
 const STATUS_ORC={aberto:'Aguardando aprovação',aprovado:'Aprovado',perdido:'Não aprovado'};
 const STATUS_PED={pendente:'A produzir',em_espera:'Em espera',em_producao:'Em produção',pronto:'Pronto',entregue:'Entregue',cancelado:'Cancelado'};
 const PROXIMO_PED={pendente:'em_producao',em_espera:'em_producao',em_producao:'pronto',pronto:'entregue'};
@@ -2355,7 +2385,7 @@ function abrirFormDoc(tipo,id){
     d={id:null,numero:null,titulo:'',data:hojeISO(),cliente:'',obs:'',prazo:'',itens:[],status:tipo==='orcamento'?'aberto':'pendente',pago:false};
   }
   d.itens.forEach(prepararItemDocumento);
-  formDoc={tipo,d,materialDiretoId:'',quantidadeMaterialDireto:'1',precoMaterialDireto:''};
+  formDoc={tipo,d,materiaisDiretosSelecionados:{}};
   desenharFormDoc({capturar:false});
 }
 function subtotalDoc(item){return arredondarValor(parseNum(item.qtd)*parseNum(item.precoUnit));}
@@ -2371,7 +2401,6 @@ function desenharFormDoc({capturar=true}={}){
   const {tipo,d}=formDoc;
   if(capturar)capturaCabecalhoDoc();
   const titulo=tipo==='orcamento'?'orçamento':'pedido';
-  const materialDireto=tipo==='pedido'?materialById(formDoc.materialDiretoId):null;
   const prodOptions=db.produtos.map(p=>({id:p.id,rotulo:p.nome,extra:fmtBRL(precoFinal(p))}));
   const linhas=d.itens.map((it,idx)=>`<tr>
     <td>${esc(it.nome)}<div class="documento-item-acoes"><button type="button" class="btn mini sec" onclick="abrirEdicaoItemDocumento(${idx})">Produto e materiais</button></div></td>
@@ -2387,35 +2416,43 @@ function desenharFormDoc({capturar=true}={}){
       <div class="campo"><label>Data</label><input name="data" type="date" value="${d.data||hojeISO()}"></div>
       ${tipo==='pedido'?`<div class="campo"><label>Prazo de entrega</label><input name="prazo" type="date" value="${d.prazo||''}"></div>`:''}
       ${tipo==='pedido'?`<div class="campo"><label>Status do pedido</label><select name="statusPedido">${Object.entries(STATUS_PED).map(([v,n])=>`<option value="${v}" ${d.status===v?'selected':''}>${n}</option>`).join('')}</select></div>`:''}
-      ${tipo==='pedido'?`<div class="campo"><label>Pagamento</label><div class="check-linha"><input id="pedidoPago" name="pago" type="checkbox" ${d.pago?'checked':''}><label for="pedidoPago">Pedido pago</label></div></div>`:''}
+      ${tipo==='pedido'?`<div class="campo"><span class="campo-titulo">Pagamento</span><div class="check-linha"><input id="pedidoPago" name="pago" type="checkbox" ${d.pago?'checked':''}><label for="pedidoPago">Pedido pago</label></div></div>`:''}
       <div class="campo largo"><label>Detalhes da personalização</label><input name="obs" value="${esc(d.obs||'')}" placeholder="Nome, tema, cores e outros combinados"></div>
     </div>
     ${tipo==='pedido'&&d.orcamentoId?'<p class="muted">Ao salvar, os itens e valores também serão atualizados no orçamento vinculado.</p>':''}
     ${tipo==='pedido'&&d.estoqueBaixado?'<p class="muted">Os materiais já saíram do estoque. Ao salvar, será ajustada apenas a diferença.</p>':''}
-    <div class="painel" style="background:color-mix(in srgb,var(--accent) 6%,var(--panel))">
-      <div class="formgrid" style="margin-bottom:6px">
-        <div class="campo largo"><label>Produto do catálogo</label>
-          <div class="sug-wrap" id="wrapProdDoc"></div></div>
-        <div class="campo" style="max-width:110px"><label>Quantidade</label><input id="qtdProdDoc" inputmode="decimal" value="1"></div>
-      </div>
-      <details><summary>Adicionar item fora do catálogo</summary>
-        <div class="formgrid" style="margin-bottom:0">
-          <div class="campo largo"><label>Descrição do item</label><input id="nomeAvulso" placeholder="Ex.: Arte personalizada para convite"></div>
-          <div class="campo"><label>Quantidade</label><input id="qtdAvulso" inputmode="decimal" value="1"></div>
-          <div class="campo"><label>Valor por unidade (R$)</label><input id="precoAvulso" inputmode="decimal" placeholder="0,00"></div>
-          <div class="campo largo"><button type="button" class="btn neutro" onclick="addAvulsoDoc()">Adicionar item</button></div>
-        </div>
-      </details>
-    </div>
     ${tipo==='pedido'?`<section class="form-secao doc-materiais-diretos">
-      <div class="secao-titulo"><div><h4>Adicionar materiais direto</h4><p class="muted">Crie itens personalizados sem cadastrar um produto. A quantidade entra no estoque do pedido.</p></div></div>
-      <div class="formgrid">
-        <div class="campo largo"><label>Material do cadastro</label><div class="sug-wrap" id="wrapMaterialDoc"></div>${materialDireto?`<small class="muted">Selecionado: ${esc(materialDireto.nome)} · ${esc(unidadeCurta(materialDireto.unidade))}</small>`:''}</div>
-        <div class="campo"><label id="qtdMaterialDocLabel">Quantidade do material</label><input id="qtdMaterialDoc" inputmode="decimal" value="${esc(formDoc.quantidadeMaterialDireto)}" aria-labelledby="qtdMaterialDocLabel"></div>
-        <div class="campo"><label>Valor cobrado por unidade (R$)</label><input id="precoMaterialDoc" inputmode="decimal" value="${esc(formDoc.precoMaterialDireto)}" placeholder="0,00"></div>
-        <div class="campo largo"><button type="button" class="btn neutro" id="btnAdicionarMaterialDoc" onclick="addMaterialDiretoDoc()" ${formDoc.materialDiretoId?'':'disabled'}>Adicionar material ao pedido</button><small class="muted" id="precoMaterialDocAjuda">${formDoc.materialDiretoId?'O valor inicial usa o custo atual do material; ajuste para o preço combinado.':'Selecione um material para começar.'}</small></div>
+      <div class="secao-titulo"><div><h4>Adicionar materiais ao pedido</h4><p class="muted">Selecione vários materiais e depois ajuste a quantidade e o valor de cada um.</p></div></div>
+      <div class="campo largo"><label for="buscaMateriaisDiretosDoc">Buscar na lista</label><input id="buscaMateriaisDiretosDoc" placeholder="Filtrar por nome (com ou sem acento)" autocomplete="off"></div>
+      <div class="materiais-diretos-lista-cabecalho"><strong>Materiais cadastrados</strong><span id="contagemMateriaisDiretosDoc"></span></div>
+      <div class="materiais-diretos-lista" id="listaMateriaisDiretosDoc" role="group" aria-label="Materiais cadastrados"></div>
+      <div class="materiais-diretos-selecionados" id="materiaisDiretosSelecionadosDoc" hidden>
+        <div class="secao-titulo"><div><h5>Quantidades e valores</h5><p class="muted">O valor inicial usa o custo atual; ajuste se necessário.</p></div></div>
+        <div id="ajustesMateriaisDiretosDoc"></div>
+      </div>
+      <div class="materiais-diretos-acoes">
+        <p class="muted" id="resumoMateriaisDiretosDoc" aria-live="polite">Nenhum material selecionado.</p>
+        <button type="button" class="btn" id="btnAdicionarMateriaisDiretosDoc" onclick="addMateriaisDiretosDoc()" disabled>Selecione os materiais</button>
       </div>
     </section>`:''}
+    <details class="doc-produto-opcional">
+      <summary>Adicionar produto do catálogo (opcional)</summary>
+      <div class="painel">
+        <div class="formgrid" style="margin-bottom:6px">
+          <div class="campo largo"><label>Produto do catálogo</label>
+            <div class="sug-wrap" id="wrapProdDoc"></div></div>
+          <div class="campo" style="max-width:110px"><label>Quantidade</label><input id="qtdProdDoc" inputmode="decimal" value="1"></div>
+        </div>
+        <details><summary>Adicionar item fora do catálogo</summary>
+          <div class="formgrid" style="margin-bottom:0">
+            <div class="campo largo"><label>Descrição do item</label><input id="nomeAvulso" placeholder="Ex.: Arte personalizada para convite"></div>
+            <div class="campo"><label>Quantidade</label><input id="qtdAvulso" inputmode="decimal" value="1"></div>
+            <div class="campo"><label>Valor por unidade (R$)</label><input id="precoAvulso" inputmode="decimal" placeholder="0,00"></div>
+            <div class="campo largo"><button type="button" class="btn neutro" onclick="addAvulsoDoc()">Adicionar item</button></div>
+          </div>
+        </details>
+      </div>
+    </details>
     <table class="grid"><thead><tr><th>Item</th><th>Quantidade</th><th>Valor unitário</th><th class="num">Subtotal</th><th></th></tr></thead>
     <tbody id="tbDoc">${linhas||'<tr><td colspan="5" class="muted">Nenhum item ainda.</td></tr>'}</tbody></table>
     <div class="resumo-linha total"><span>Total</span><span id="totalDoc">${fmtBRL(totalDoc(d))}</span></div>
@@ -2425,18 +2462,14 @@ function desenharFormDoc({capturar=true}={}){
   $$('.docPreco').forEach(inp=>inp.addEventListener('input',()=>{const i=+inp.dataset.idx;formDoc.d.itens[i].precoUnit=parseNum(inp.value);formDoc.d.itens[i].precoManual=true;atualizaLinhaDoc(i);}));
   montaSugestoes('#wrapProdDoc',prodOptions,prod=>addProdPorId(prod.id));
   if(tipo==='pedido'){
-    const materialOptions=db.materiais.map(m=>({id:m.id,rotulo:m.nome,extra:fmtCustoUnit(custoUnit(m))+' / '+unidadeCurta(m.unidade)}));
-    montaSugestoes('#wrapMaterialDoc',materialOptions,material=>selecionarMaterialDiretoDoc(material.id));
-    const qtd=$('#qtdMaterialDoc'),preco=$('#precoMaterialDoc');
-    qtd?.addEventListener('input',()=>formDoc.quantidadeMaterialDireto=qtd.value);
-    preco?.addEventListener('input',()=>formDoc.precoMaterialDireto=preco.value);
+    desenharMateriaisDiretosDoc();
     $('#pedidoPago')?.addEventListener('change',()=>formDoc.d.pago=$('#pedidoPago').checked);
   }
 }
 /* caixa de busca com lista de sugestões própria (navegável por teclado e mouse) */
 function montaSugestoes(wrapSel,options,onPick){
   const wrap=$(wrapSel);if(!wrap)return;
-  const material=wrapSel==='#wrapBuscaMat'||wrapSel==='#wrapMaterialDoc';
+  const material=wrapSel==='#wrapBuscaMat';
   wrap.innerHTML=`<input class="sug-input" aria-label="${material?'Buscar material':'Produto do catálogo'}" placeholder="${material?'Buscar material':'Buscar produto'}" autocomplete="off"><div class="sug-list"></div>`;
   const input=wrap.querySelector('.sug-input'),lista=wrap.querySelector('.sug-list');
   let foco=-1,itens=[];
@@ -2487,25 +2520,104 @@ function addAvulsoDoc(){
   desenharFormDoc();
   sugereTituloDoc();
 }
-function selecionarMaterialDiretoDoc(materialId){
-  const m=materialById(materialId);if(!m)return;
-  formDoc.materialDiretoId=m.id;
-  formDoc.quantidadeMaterialDireto='1';
-  formDoc.precoMaterialDireto=fmtDinheiroCampo(custoUnit(m));
-  desenharFormDoc();
-  $('#qtdMaterialDocLabel').textContent='Quantidade ('+unidadeCurta(m.unidade)+')';
-  $('#qtdMaterialDoc')?.focus();
+function desenharMateriaisDiretosDoc(){
+  const busca=$('#buscaMateriaisDiretosDoc'),lista=$('#listaMateriaisDiretosDoc');
+  const selecionados=$('#materiaisDiretosSelecionadosDoc'),ajustes=$('#ajustesMateriaisDiretosDoc');
+  const resumo=$('#resumoMateriaisDiretosDoc'),botao=$('#btnAdicionarMateriaisDiretosDoc');
+  const contagem=$('#contagemMateriaisDiretosDoc');
+  if(!busca||!lista||!selecionados||!ajustes||!resumo||!botao||!contagem)return;
+  const estado=formDoc.materiaisDiretosSelecionados;
+  function desenharOpcoes(){
+    const normalizar=valor=>String(valor||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+    const termo=normalizar(busca.value.trim());
+    const encontrados=db.materiais.filter(m=>!termo||normalizar(m.nome).includes(termo))
+      .sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR',{sensitivity:'base'}));
+    contagem.textContent=`${encontrados.length} ${encontrados.length===1?'material':'materiais'}${termo?' encontrados':''}`;
+    lista.innerHTML=encontrados.length?encontrados.map(m=>{
+      const marcado=Object.prototype.hasOwnProperty.call(estado,m.id);
+      const [classeEstoque,textoEstoque]=statusEstoque(m);
+      const unidade=unidadeCurta(m.unidade);
+      const estoque=m.controlaEstoque===false?'Sem controle de estoque':'Estoque: '+fmtQtd(m.estoqueAtual)+' '+unidade;
+      return `<label class="material-direto-opcao ${marcado?'selecionado':''}">
+        <input type="checkbox" data-material-id="${esc(m.id)}" aria-label="Selecionar ${esc(m.nome)}" ${marcado?'checked':''}>
+        <span class="material-direto-info"><strong>${esc(m.nome)}</strong><span class="material-direto-info-detalhes">
+          <small>${esc(estoque)}</small><span class="badge b-${classeEstoque}">${esc(m.controlaEstoque===false?'Sem controle':textoEstoque)}</span>
+          <small>Custo ${fmtCustoUnit(custoUnit(m))} / ${esc(unidade)}</small>
+        </span></span>
+      </label>`;
+    }).join(''):'<p class="muted">Nenhum material encontrado. Confira o filtro ou cadastre o material primeiro.</p>';
+  }
+  function desenharAjustes(){
+    const itens=Object.keys(estado).map(id=>({id,material:materialById(id),valores:estado[id]})).filter(x=>x.material);
+    selecionados.hidden=!itens.length;
+    ajustes.innerHTML=itens.map(({id,material:m,valores})=>`<div class="material-direto-ajuste">
+      <div class="material-direto-ajuste-titulo"><strong>${esc(m.nome)}</strong><button type="button" class="btn mini neutro" data-remover-material="${esc(id)}">Remover</button></div>
+      <div class="materiais-diretos-ajustes">
+        <label class="campo"><span>Quantidade (${esc(unidadeCurta(m.unidade))})</span><input class="material-direto-qtd" data-material-id="${esc(id)}" inputmode="decimal" value="${esc(valores.quantidade)}" aria-label="Quantidade de ${esc(m.nome)} (${esc(unidadeCurta(m.unidade))})"></label>
+        <label class="campo"><span>Valor cobrado por unidade (R$)</span><input class="material-direto-preco" data-material-id="${esc(id)}" inputmode="decimal" value="${esc(valores.preco)}" aria-label="Valor cobrado por unidade de ${esc(m.nome)} (R$)"></label>
+      </div>
+    </div>`).join('');
+    const quantidade=itens.length;
+    resumo.textContent=quantidade?`${quantidade} material${quantidade===1?'':'is'} selecionado${quantidade===1?'':'s'}. Ajuste abaixo e adicione ao pedido.`:'Nenhum material selecionado.';
+    botao.disabled=!quantidade;
+    botao.textContent=quantidade?`Adicionar ${quantidade} material${quantidade===1?'':'is'} ao pedido`:'Selecione os materiais';
+  }
+  busca.addEventListener('input',desenharOpcoes);
+  lista.addEventListener('change',ev=>{
+    const checkbox=ev.target.closest('input[type=checkbox][data-material-id]');
+    if(!checkbox)return;
+    const m=materialById(checkbox.dataset.materialId);
+    if(!m)return;
+    if(checkbox.checked)estado[m.id]={quantidade:'1',preco:fmtDinheiroCampo(custoUnit(m))};
+    else delete estado[m.id];
+    checkbox.closest('.material-direto-opcao')?.classList.toggle('selecionado',checkbox.checked);
+    desenharAjustes();
+  });
+  ajustes.addEventListener('input',ev=>{
+    const campo=ev.target.closest('.material-direto-qtd,.material-direto-preco');
+    if(!campo)return;
+    const valores=estado[campo.dataset.materialId];
+    if(!valores)return;
+    if(campo.classList.contains('material-direto-qtd'))valores.quantidade=campo.value;
+    else valores.preco=campo.value;
+  });
+  ajustes.addEventListener('blur',ev=>{
+    const campo=ev.target.closest('.material-direto-preco');
+    if(!campo||!campo.value.trim())return;
+    const valor=converterNumero(campo.value);
+    if(Number.isFinite(valor))campo.value=fmtDinheiroCampo(valor);
+  },true);
+  ajustes.addEventListener('click',ev=>{
+    const botaoRemover=ev.target.closest('[data-remover-material]');
+    if(!botaoRemover)return;
+    const id=botaoRemover.dataset.removerMaterial;
+    delete estado[id];
+    const checkbox=Array.from(lista.querySelectorAll('input[type=checkbox][data-material-id]')).find(input=>input.dataset.materialId===id);
+    if(checkbox){checkbox.checked=false;checkbox.closest('.material-direto-opcao')?.classList.remove('selecionado');}
+    desenharAjustes();
+  });
+  desenharOpcoes();
+  desenharAjustes();
 }
-function addMaterialDiretoDoc(){
-  const m=materialById(formDoc.materialDiretoId),qtd=$('#qtdMaterialDoc'),preco=$('#precoMaterialDoc');
-  if(!m){alert('Selecione um material do cadastro.');return;}
-  if(!validarNumeroCampo(qtd,{positivo:true})||!validarNumeroCampo(preco))return;
-  const quantidade=parseNum(qtd.value),valor=parseNum(valorCampoDinheiro(preco));
-  formDoc.d.itens.push({
+function addMateriaisDiretosDoc(){
+  const estado=formDoc.materiaisDiretosSelecionados;
+  const ids=Object.keys(estado);
+  if(!ids.length)return;
+  const ajustes=$('#ajustesMateriaisDiretosDoc');
+  const itens=[];
+  for(const id of ids){
+    const m=materialById(id);
+    if(!m){alert('Um dos materiais selecionados não está mais cadastrado. Remova-o da seleção e tente novamente.');return;}
+    const qtd=Array.from(ajustes.querySelectorAll('.material-direto-qtd')).find(input=>input.dataset.materialId===id);
+    const preco=Array.from(ajustes.querySelectorAll('.material-direto-preco')).find(input=>input.dataset.materialId===id);
+    if(!qtd||!preco||!validarNumeroCampo(qtd,{positivo:true})||!validarNumeroCampo(preco))return;
+    itens.push({m,quantidade:parseNum(estado[id].quantidade),valor:parseNum(estado[id].preco)});
+  }
+  itens.forEach(({m,quantidade,valor})=>formDoc.d.itens.push({
     produtoId:null,nome:m.nome,qtd:quantidade,precoUnit:valor,precoManual:true,
     receita:{tempoMin:0,lucroPct:0,itens:[{materialId:m.id,nome:m.nome,unidade:m.unidade,qtd:1,custoUnitario:custoUnit(m),controlaEstoque:m.controlaEstoque!==false}]}
-  });
-  formDoc.materialDiretoId='';formDoc.quantidadeMaterialDireto='1';formDoc.precoMaterialDireto='';
+  }));
+  formDoc.materiaisDiretosSelecionados={};
   desenharFormDoc();sugereTituloDoc();
 }
 /* preenche o título automaticamente com o primeiro item enquanto estiver vazio */
